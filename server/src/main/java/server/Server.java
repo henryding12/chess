@@ -12,6 +12,7 @@ import io.javalin.*;
 import io.javalin.http.Context;
 import model.AuthData;
 import model.UserData;
+import server.websocket.WebSocketHandler;
 import service.AdminService;
 import service.GameService;
 import service.UserService;
@@ -25,6 +26,8 @@ public class Server {
     private final AdminService adminService;
     private final UserService userService;
     private final GameService gameService;
+    private final WebSocketHandler webSocketHandler;
+
 
     public Server() {
         try{
@@ -40,6 +43,8 @@ public class Server {
             throw new RuntimeException("Error: unable to initialize the database", e);
         }
 
+        webSocketHandler = new WebSocketHandler();
+
         javalin = Javalin.create(config -> config.staticFiles.add("web"));
 
         javalin.delete("/db", this::clear);
@@ -53,6 +58,12 @@ public class Server {
         javalin.exception(AlreadyTakenException.class, this::alreadyTakenHandler);
         javalin.exception(UnauthorizedException.class, this::unauthorizedHandler);
         javalin.exception(DataAccessException.class, this::dataAccessHandler);
+        javalin.ws("/ws", ws -> {
+            ws.onConnect(webSocketHandler);
+            ws.onMessage(webSocketHandler);
+            ws.onClose(webSocketHandler);
+        });
+
     }
 
     public int run(int desiredPort) {
