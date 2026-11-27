@@ -19,7 +19,7 @@ public class ServerFacadeTests {
     private static Server server;
     private static ServerFacade facade;
     private static AuthData player1Auth;
-    private static final AuthData faulty = new AuthData("player1", "faultyToken");
+    private static final AuthData FAULTY_AUTH = new AuthData("player1", "faultyToken");
 
     @BeforeAll
     public static void init() {
@@ -99,17 +99,17 @@ public class ServerFacadeTests {
 
     @Test
     void logoutBadAuth() {
-        assertThrows(ResponseException.class, () -> facade.logout(faulty));
+        assertThrows(ResponseException.class, () -> facade.logout(FAULTY_AUTH));
     }
 
     @Test
     void createGameFaultyAuth() {
-        assertThrows(ResponseException.class, () -> facade.createGame("game1", faulty));
+        assertThrows(ResponseException.class, () -> facade.createGame("game1", FAULTY_AUTH));
     }
 
     @Test
     void listGamesFaultyAuth() {
-        assertThrows(ResponseException.class, () -> facade.listGames(faulty));
+        assertThrows(ResponseException.class, () -> facade.listGames(FAULTY_AUTH));
     }
 
     @Test
