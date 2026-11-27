@@ -12,5 +12,5 @@ public class ClientMain {
         String serverUrl = "http://localhost:8080";
         Repl repl = new Repl(serverUrl);
         repl.run();
-    } 
+    }
 }
