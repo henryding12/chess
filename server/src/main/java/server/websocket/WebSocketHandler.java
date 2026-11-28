@@ -5,6 +5,8 @@ import org.jetbrains.annotations.NotNull;
 
 public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsCloseHandler {
 
+    private final ConnectionManager connections = new ConnectionManager();
+
     @Override
     public void handleClose(@NotNull WsCloseContext wsCloseContext) throws Exception {
         System.out.println("WebSocket Closed.");
