@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import dataaccess.AuthDAO;
 import dataaccess.DataAccessException;
 import dataaccess.GameDAO;
+import exceptions.BadRequestException;
 import exceptions.UnauthorizedException;
 import io.javalin.websocket.*;
 import model.AuthData;
@@ -61,6 +62,8 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
             }
         } catch (UnauthorizedException ex) {
             sendMessage(session, gameId, new ErrorMessage("Error: unauthorized"));
+        } catch (BadRequestException ex ) {
+            sendMessage(session, gameId, new ErrorMessage(ex.getMessage()));
         } catch (Exception ex) {
             ex.printStackTrace();
             sendMessage(session, gameId, new ErrorMessage("Error: " + ex.getMessage()));
@@ -76,8 +79,11 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
     }
 
 
-    private void connect(Session session, String username, UserGameCommand gameCommand) throws DataAccessException, IOException {
+    private void connect(Session session, String username, UserGameCommand gameCommand) throws DataAccessException, IOException, BadRequestException {
         Integer gameId = gameCommand.getGameID();
+        if (gameId == null) {
+            throw new BadRequestException("errorMessage: invalid gameId");
+        }
         GameData game = gameDAO.getGame(gameId);
         String gameName = game.gameName();
         String color = "";
