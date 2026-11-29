@@ -39,7 +39,7 @@ public class Server {
             userService = new UserService(userDAO, authDAO);
             gameService = new GameService(authDAO, gameDAO);
 
-            webSocketHandler = new WebSocketHandler(authDAO, gameDAO);
+            webSocketHandler = new WebSocketHandler(userService, gameService);
 
         } catch (DataAccessException e) {
             throw new RuntimeException("Error: unable to initialize the database", e);

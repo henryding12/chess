@@ -1,5 +1,8 @@
 package server.websocket;
 
+import chess.ChessGame;
+import chess.ChessMove;
+import chess.InvalidMoveException;
 import com.google.gson.Gson;
 import dataaccess.AuthDAO;
 import dataaccess.DataAccessException;
@@ -11,6 +14,9 @@ import model.AuthData;
 import model.GameData;
 import org.eclipse.jetty.websocket.api.Session;
 import org.jetbrains.annotations.NotNull;
+import service.GameService;
+import service.UserService;
+import websocket.commands.MakeMoveCommand;
 import websocket.commands.UserGameCommand;
 import websocket.messages.ErrorMessage;
 import websocket.messages.LoadGameMessage;
@@ -21,12 +27,12 @@ import java.io.IOException;
 import java.util.Objects;
 
 public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsCloseHandler {
-    private final AuthDAO authDAO;
-    private final GameDAO gameDAO;
+    private final UserService userService;
+    private final GameService gameService;
 
-    public WebSocketHandler(AuthDAO authDAO, GameDAO gameDAO) {
-        this.authDAO = authDAO;
-        this.gameDAO = gameDAO;
+    public WebSocketHandler(UserService userService, GameService gameService) {
+        this.userService = userService;
+        this.gameService = gameService;
     }
     private final ConnectionManager connections = new ConnectionManager(){};
 
@@ -43,48 +49,39 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
 
     @Override
     public void handleMessage(@NotNull WsMessageContext wsMessageContext) throws Exception {
-        int gameId = -1;
+
         Session session = wsMessageContext.session;
 
         try {
             UserGameCommand command = new Gson().fromJson(
                 wsMessageContext.message(), UserGameCommand.class);
-            gameId = command.getGameID();
 
-            String username = getUsername(command.getAuthToken());
-            connections.add(gameId, session);
+
+            String username = userService.getUsername(command.getAuthToken());
 
             switch (command.getCommandType()) {
                 case CONNECT -> connect(session, username, command);
-//                case MAKE_MOVE -> makeMove(session, username, (MakeMoveCommand) command);
+                case MAKE_MOVE -> makeMove(session, username, command);
 //                case LEAVE -> leaveGame(session username, (LeaveGameCommand) command);
 //                case RESIGN -> resign(session, username, (ResignCommand) command);
             }
         } catch (UnauthorizedException ex) {
-            sendMessage(session, gameId, new ErrorMessage("Error: unauthorized"));
+            sendMessage(session, new ErrorMessage("Error: unauthorized"));
         } catch (BadRequestException ex ) {
-            sendMessage(session, gameId, new ErrorMessage(ex.getMessage()));
+            sendMessage(session, new ErrorMessage(ex.getMessage()));
+        } catch (InvalidMoveException ex) {
+            sendMessage(session, new ErrorMessage(ex.getMessage()));
         } catch (Exception ex) {
             ex.printStackTrace();
-            sendMessage(session, gameId, new ErrorMessage("Error: " + ex.getMessage()));
+            sendMessage(session, new ErrorMessage("Error: " + ex.getMessage()));
         }
     }
 
-
-    private String getUsername(String authToken) throws DataAccessException, UnauthorizedException {
-        if (authToken == null) {
-            throw new UnauthorizedException("Error: unauthorized");
-        }
-        return authDAO.getAuth(authToken).username();
-    }
 
 
     private void connect(Session session, String username, UserGameCommand gameCommand) throws DataAccessException, IOException, BadRequestException {
-        Integer gameId = gameCommand.getGameID();
-        if (gameId == null) {
-            throw new BadRequestException("errorMessage: invalid gameId");
-        }
-        GameData game = gameDAO.getGame(gameId);
+        Integer gameId = getGameId(gameCommand);
+        GameData game = gameService.getGame(gameId);
         String gameName = game.gameName();
         String color = "";
         if (Objects.equals(username, game.whiteUsername())) {
@@ -97,13 +94,36 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         var message = String.format("%s joined %s as player %s", username, gameName, color);
         var action = new LoadGameMessage(game);
         var notification = new NotificationMessage(message);
-        sendMessage(session,gameId, action);
+        sendMessage(session, action);
         connections.broadcast(session, notification);
 
 
     }
 
-    private void sendMessage(Session session, Integer gameId, ServerMessage serverMessage) throws IOException {
+    private void makeMove(Session session, String username, UserGameCommand command) throws BadRequestException, DataAccessException, InvalidMoveException, IOException {
+
+        MakeMoveCommand makeMoveCommand = new Gson().fromJson(String.valueOf(command), MakeMoveCommand.class);
+        ChessMove move =  makeMoveCommand.getMove();
+        Integer gameId = getGameId(command);
+        GameData game = gameService.makeMove(username, gameId, move);
+        var action = new LoadGameMessage(game);
+        connections.broadcast(null, action);
+        var message = String.format("%s moved %s to %s", username, move.getStartPosition(), move.getEndPosition());
+        var notification = new NotificationMessage(message);
+        connections.broadcast(null, notification);
+
+
+    }
+
+    private void sendMessage(Session session, ServerMessage serverMessage) throws IOException {
         session.getRemote().sendString(serverMessage.toString());
+    }
+
+    private Integer getGameId(UserGameCommand command) throws BadRequestException {
+        Integer gameId = command.getGameID();
+        if (gameId == null) {
+            throw new BadRequestException("errorMessage: invalid gameId");
+        }
+        return gameId;
     }
 }

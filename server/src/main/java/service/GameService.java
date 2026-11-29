@@ -1,6 +1,8 @@
 package service;
 
 import chess.ChessGame;
+import chess.ChessMove;
+import chess.InvalidMoveException;
 import dataaccess.AuthDAO;
 import dataaccess.DataAccessException;
 import dataaccess.GameDAO;
@@ -58,5 +60,38 @@ public class GameService {
         }
 
         gameDAO.updateGame(gameID, getAuthResult.username(), playerColor);
+    }
+
+    public GameData getGame(int gameID) throws BadRequestException, DataAccessException {
+        GameData game = gameDAO.getGame(gameID);
+        if (game == null) {
+            throw new BadRequestException("Error: game not found");
+        }
+        return game;
+    }
+
+    public GameData makeMove(String username, Integer gameId, ChessMove move) throws DataAccessException, InvalidMoveException, BadRequestException {
+        GameData gameData = gameDAO.getGame(gameId);
+        ChessGame chessGame = gameData.game();
+        // check for color
+        ChessGame.TeamColor color;
+        if (Objects.equals(gameData.whiteUsername(), username)) {
+            color = ChessGame.TeamColor.WHITE;
+        } else if (Objects.equals(gameData.blackUsername(), username)) {
+            color = ChessGame.TeamColor.BLACK;
+        } else {
+            throw new BadRequestException("Error: invalid username"); // not even a player in the game
+        }
+
+        if (chessGame.getTeamTurn() != color) {
+            throw new BadRequestException("Error: not your turn");
+        }
+
+        chessGame.makeMove(move);
+        gameDAO.updateChessGame(gameId, chessGame);
+
+        return gameDAO.getGame(gameId);
+
+
     }
 }

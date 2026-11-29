@@ -11,4 +11,5 @@ public interface GameDAO {
     List listGames() throws DataAccessException;
     GameData getGame(int gameID) throws DataAccessException;
     void updateGame(int gameID, String username, String color) throws DataAccessException;
+    void updateChessGame(int gameId, ChessGame chessGame) throws DataAccessException;
 }

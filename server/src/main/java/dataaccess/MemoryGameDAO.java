@@ -56,4 +56,17 @@ public class MemoryGameDAO implements GameDAO {
             gameMap.put(gameID, newGameInfo);
         }
     }
+
+    @Override
+    public void updateChessGame(int gameId, ChessGame chessGame) throws DataAccessException {
+        GameData gameData = gameMap.get(gameId);
+        GameData newGameInfo = new GameData(
+                gameData.gameID(),
+                gameData.whiteUsername(),
+                gameData.blackUsername(),
+                gameData.gameName(),
+                chessGame
+        );
+        gameMap.put(gameId, newGameInfo);
+    }
 }

@@ -79,6 +79,14 @@ public class MySqlGameDAO implements GameDAO {
         SqlUtils.executeUpdate(statement, username, gameID);
     }
 
+    @Override
+    public void updateChessGame(int gameId, ChessGame chessGame) throws DataAccessException {
+        String statement;
+        statement = "UPDATE gamedata SET game = ? WHERE gameID = ?";
+        SqlUtils.executeUpdate(statement, chessGame, gameId);
+
+    }
+
     private String[] createStatements = {
         """
         CREATE TABLE IF NOT EXISTS gamedata(
