@@ -39,11 +39,13 @@ public class Server {
             userService = new UserService(userDAO, authDAO);
             gameService = new GameService(authDAO, gameDAO);
 
+            webSocketHandler = new WebSocketHandler(authDAO, gameDAO);
+
         } catch (DataAccessException e) {
             throw new RuntimeException("Error: unable to initialize the database", e);
         }
 
-        webSocketHandler = new WebSocketHandler();
+
 
         javalin = Javalin.create(config -> config.staticFiles.add("web"));
 
