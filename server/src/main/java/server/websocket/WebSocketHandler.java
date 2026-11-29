@@ -89,8 +89,9 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
 
         connections.add(gameId, session);
         var message = String.format("%s joined %s as player %s", username, gameName, color);
-        var notification = new LoadGameMessage(game);
-        sendMessage(session,gameId, notification);
+        var action = new LoadGameMessage(game);
+        var notification = new NotificationMessage(message);
+        sendMessage(session,gameId, action);
         connections.broadcast(session, notification);
 
 
