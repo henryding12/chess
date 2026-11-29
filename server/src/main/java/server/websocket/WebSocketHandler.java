@@ -61,7 +61,10 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
 
             switch (command.getCommandType()) {
                 case CONNECT -> connect(session, username, command);
-                case MAKE_MOVE -> makeMove(session, username, command);
+                case MAKE_MOVE -> {
+                    MakeMoveCommand makeMoveCommand = new Gson().fromJson(wsMessageContext.message(), MakeMoveCommand.class);
+                    makeMove(session, username, makeMoveCommand);
+                }
 //                case LEAVE -> leaveGame(session username, (LeaveGameCommand) command);
 //                case RESIGN -> resign(session, username, (ResignCommand) command);
             }
@@ -100,17 +103,16 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
 
     }
 
-    private void makeMove(Session session, String username, UserGameCommand command) throws BadRequestException, DataAccessException, InvalidMoveException, IOException {
+    private void makeMove(Session session, String username, MakeMoveCommand makeMoveCommand) throws BadRequestException, DataAccessException, InvalidMoveException, IOException {
 
-        MakeMoveCommand makeMoveCommand = new Gson().fromJson(String.valueOf(command), MakeMoveCommand.class);
         ChessMove move =  makeMoveCommand.getMove();
-        Integer gameId = getGameId(command);
+        Integer gameId = getGameId(makeMoveCommand);
         GameData game = gameService.makeMove(username, gameId, move);
         var action = new LoadGameMessage(game);
         connections.broadcast(null, action);
         var message = String.format("%s moved %s to %s", username, move.getStartPosition(), move.getEndPosition());
         var notification = new NotificationMessage(message);
-        connections.broadcast(null, notification);
+        connections.broadcast(session, notification);
 
 
     }

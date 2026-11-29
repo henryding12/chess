@@ -83,7 +83,7 @@ public class MySqlGameDAO implements GameDAO {
     public void updateChessGame(int gameId, ChessGame chessGame) throws DataAccessException {
         String statement;
         statement = "UPDATE gamedata SET game = ? WHERE gameID = ?";
-        SqlUtils.executeUpdate(statement, chessGame, gameId);
+        SqlUtils.executeUpdate(statement, new Gson().toJson(chessGame), gameId);
 
     }
 
