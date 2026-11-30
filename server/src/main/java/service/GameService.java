@@ -92,6 +92,6 @@ public class GameService {
 
         return gameDAO.getGame(gameId);
 
-
     }
+
 }

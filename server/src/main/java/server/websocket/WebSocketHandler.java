@@ -107,9 +107,23 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
 
         ChessMove move =  makeMoveCommand.getMove();
         Integer gameId = getGameId(makeMoveCommand);
-        GameData game = gameService.makeMove(username, gameId, move);
-        var action = new LoadGameMessage(game);
+        GameData gameData = gameService.makeMove(username, gameId, move);
+        ChessGame game = gameData.game();
+
+        var action = new LoadGameMessage(gameData);
         connections.broadcast(null, action);
+        String opponent;
+        if (game.isInCheckmate(game.getTeamTurn())) {
+            if (game.getTeamTurn() == ChessGame.TeamColor.WHITE) {
+                opponent = gameData.whiteUsername();
+            } else {
+                opponent = gameData.blackUsername();
+            }
+            var message = String.format("%s is in checkmate", opponent);
+            var notification = new NotificationMessage(message);
+            connections.broadcast(null, notification);
+        }
+
         var message = String.format("%s moved %s to %s", username, move.getStartPosition(), move.getEndPosition());
         var notification = new NotificationMessage(message);
         connections.broadcast(session, notification);
@@ -128,4 +142,6 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         }
         return gameId;
     }
+
+
 }
