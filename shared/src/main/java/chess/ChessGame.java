@@ -14,6 +14,7 @@ public class ChessGame {
 
     private ChessBoard theBoard = new ChessBoard();
     private ChessGame.TeamColor turn;
+    private boolean isGameOver = false;
     public ChessGame() {
         turn = TeamColor.WHITE;
         theBoard.resetBoard();
@@ -89,6 +90,11 @@ public class ChessGame {
     public void makeMove(ChessMove move) throws InvalidMoveException {
         ChessPiece piece = theBoard.getPiece(move.getStartPosition());
 
+        // check if isGameOver()
+        if (isGameOver) {
+            throw new InvalidMoveException("Error: game over");
+        }
+
         // check if a valid piece exists to move
         if(piece == null) {
             throw new InvalidMoveException("No piece there!");
@@ -117,7 +123,15 @@ public class ChessGame {
             } else {
                 setTeamTurn(TeamColor.WHITE);
             }
+
+            // check if checkmate occurred after the move
+            if (isInCheckmate(getTeamTurn())){
+                isGameOver = true;
+            }
+
         }
+
+
     }
 
     private void makeMove(ChessMove move, ChessBoard board) {
@@ -131,6 +145,8 @@ public class ChessGame {
         }
         // remove the old Position (startPosition)
         board.addPiece(move.getStartPosition(), null);
+
+
     }
 
     /**
@@ -289,6 +305,20 @@ public class ChessGame {
      */
     public ChessBoard getBoard() {
         return theBoard;
+    }
+
+    /**
+     * Gets the game to be over.
+     * Sets the game to be over.
+     *
+     * @return true or false
+     */
+    public boolean isGameOver() {
+        return isGameOver;
+    }
+
+    public void setGameOver() {
+        isGameOver = true;
     }
 
     @Override

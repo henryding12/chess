@@ -94,4 +94,11 @@ public class GameService {
 
     }
 
+    public GameData setGameOver (Integer gameId) throws DataAccessException {
+        ChessGame game = gameDAO.getGame(gameId).game();
+        game.setGameOver();
+        gameDAO.updateChessGame(gameId, game);
+        return gameDAO.getGame(gameId);
+    }
+
 }

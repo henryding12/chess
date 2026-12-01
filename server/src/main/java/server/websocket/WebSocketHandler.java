@@ -66,7 +66,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
                     makeMove(session, username, makeMoveCommand);
                 }
 //                case LEAVE -> leaveGame(session username, (LeaveGameCommand) command);
-//                case RESIGN -> resign(session, username, (ResignCommand) command);
+                case RESIGN -> resign(session, username, command);
             }
         } catch (UnauthorizedException ex) {
             sendMessage(session, new ErrorMessage("Error: unauthorized"));
@@ -113,7 +113,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         var action = new LoadGameMessage(gameData);
         connections.broadcast(null, action);
         String opponent;
-        if (game.isInCheckmate(game.getTeamTurn())) {
+        if (game.isGameOver()) {
             if (game.getTeamTurn() == ChessGame.TeamColor.WHITE) {
                 opponent = gameData.whiteUsername();
             } else {
@@ -131,6 +131,23 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
 
     }
 
+    private void resign (Session session, String username, UserGameCommand command) throws IOException, BadRequestException, DataAccessException {
+        GameData gameData = gameService.getGame(getGameId(command));
+        // observer can't resign
+        if (!Objects.equals(username, gameData.whiteUsername()) && !Objects.equals(username, gameData.blackUsername())) {
+            throw new BadRequestException("Error: observer can't resign");
+        }
+        // game is already over, can't resign
+        if (gameData.game().isGameOver()) {
+            throw new BadRequestException("Error: game already over, can't resign");
+        }
+
+        gameService.setGameOver(getGameId(command));
+        var message = String.format("%s has resigned", username);
+        var notification = new NotificationMessage(message);
+        connections.broadcast(null, notification);
+    }
+
     private void sendMessage(Session session, ServerMessage serverMessage) throws IOException {
         session.getRemote().sendString(serverMessage.toString());
     }
@@ -142,6 +159,8 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         }
         return gameId;
     }
+
+
 
 
 }
