@@ -1,6 +1,6 @@
 package client;
 
-import chess.ChessGame;
+import chess.*;
 import model.AuthData;
 import model.GameData;
 import model.UserData;
@@ -18,6 +18,7 @@ public class ChessClient implements NotificationHandler{
     private final WebSocketFacade ws;
     private AuthData authData;
     private List<GameData> gameList = List.of();
+    private Integer gameId;
 
     public ChessClient(String serverUrl) {
         this.serverUrl = serverUrl;
@@ -40,7 +41,7 @@ public class ChessClient implements NotificationHandler{
                 - create <gameName>
                 - join <game#, color(WHITE|BLACK)>
                 - observe <game#>
-                - move <start position, end position>
+                - move <start position, end position, promotion (q/r/n/b)>
                 - logout
                 - help
                 - quit
@@ -172,10 +173,10 @@ public class ChessClient implements NotificationHandler{
             return "Invalid color: color needs to be either black or white.";
         }
         var game = gameList.get(listId - 1);
-        int gameID = game.gameID();
-        serverFacade.joinGame(gameID, color, authData);
+        gameId = game.gameID();
+        serverFacade.joinGame(gameId, color, authData);
         new BoardRenderer(game.game().getBoard(), ChessGame.TeamColor.valueOf(color));
-        ws.connect(authData.authToken(), gameID);
+        ws.connect(authData.authToken(), gameId);
         return "Joined " + game.gameName() + " as player " + color;
     }
 
@@ -197,17 +198,42 @@ public class ChessClient implements NotificationHandler{
         return "Observing game " + game.gameName();
     }
 
-    private String makeMove(String[] params) {
-        int col;
-        int row;
-        if (params.length != 3) {
+    private String makeMove(String[] params) throws InvalidMoveException {
+
+        if (params.length >= 3) {
             return "Need a start and an end position.";
         }
-        col = params[0].charAt(0) - 'a' + 1;
-        row = params[1].charAt(0) - '0';
+        ChessPiece.PieceType promotion = null;
+        if (params.length == 4) {
+            switch(params[4]) {
+                case "q" -> promotion = ChessPiece.PieceType.QUEEN;
+                case "r" -> promotion = ChessPiece.PieceType.ROOK;
+                case "n" -> promotion = ChessPiece.PieceType.KNIGHT;
+                case "b" -> promotion = ChessPiece.PieceType.BISHOP;
+                default -> throw new InvalidMoveException("Error: promotion needs to be q/r/n/b");
+            }
+        }
+        ChessPosition startPosition = toChessPosition(params[1]);
+        ChessPosition endPosition = toChessPosition(params[2]);
+        ws.makeMove(authData.authToken(), gameId, new ChessMove(startPosition, endPosition, promotion));
 
         return "";
 
+    }
+
+    private ChessPosition toChessPosition(String pos) throws InvalidMoveException {
+        int col;
+        int row;
+        col = pos.charAt(0) - 'a' + 1;
+        row = pos.charAt(0) - '0';
+        if (col < 0 || col > 8) {
+            // TODO: may need to change the Exception type
+            throw new InvalidMoveException("Error: col needs to be between a - h");
+        }
+        if (row < 0 || row > 8) {
+            throw new InvalidMoveException("Error: row needs to be between 1-8.");
+        }
+        return new ChessPosition(col, row);
     }
 
 
