@@ -51,11 +51,12 @@ public class GameService {
             throw new UnauthorizedException("Error: unauthorized");
         }
         GameData getGameResult = gameDAO.getGame(gameID);
+        String username = getAuthResult.username();
         if ((!Objects.equals(playerColor, "WHITE") && !Objects.equals(playerColor, "BLACK"))
                 || getGameResult == null || gameID == 0) {
             throw new BadRequestException("Error: bad request");
-        } else if ((playerColor.equals("WHITE") && getGameResult.whiteUsername() != null)
-                || (playerColor.equals("BLACK") & getGameResult.blackUsername() != null)) {
+        } else if ((playerColor.equals("WHITE") && getGameResult.whiteUsername() != null && !getGameResult.whiteUsername().equals(username))
+                || (playerColor.equals("BLACK") & getGameResult.blackUsername() != null) && !getGameResult.whiteUsername().equals(username)) {
             throw new AlreadyTakenException("Error: already taken");
         }
 

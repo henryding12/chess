@@ -40,6 +40,7 @@ public class ChessClient implements NotificationHandler{
                 - create <gameName>
                 - join <game#, color(WHITE|BLACK)>
                 - observe <game#>
+                - move <start position, end position>
                 - logout
                 - help
                 - quit
@@ -83,6 +84,7 @@ public class ChessClient implements NotificationHandler{
             case "create" -> create(params);
             case "join" -> joinGame(params);
             case "observe" -> observe(params);
+            case "move" -> makeMove(params);
             case "logout" -> logout(params);
             case "quit" -> "quit";
             default -> help();
@@ -193,6 +195,19 @@ public class ChessClient implements NotificationHandler{
         var game = gameList.get(listId - 1);
         new BoardRenderer(game.game().getBoard(), ChessGame.TeamColor.WHITE);
         return "Observing game " + game.gameName();
+    }
+
+    private String makeMove(String[] params) {
+        int col;
+        int row;
+        if (params.length != 3) {
+            return "Need a start and an end position.";
+        }
+        col = params[0].charAt(0) - 'a' + 1;
+        row = params[1].charAt(0) - '0';
+
+        return "";
+
     }
 
 
