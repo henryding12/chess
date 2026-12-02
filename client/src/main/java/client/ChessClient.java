@@ -5,21 +5,24 @@ import model.AuthData;
 import model.GameData;
 import model.UserData;
 import ui.BoardRenderer;
+import websocket.messages.NotificationMessage;
 
 import java.util.Arrays;
 import java.util.List;
 
-public class ChessClient {
+public class ChessClient implements NotificationHandler{
 
     private final String serverUrl;
     private State state;
-    private ServerFacade serverFacade;
+    private final ServerFacade serverFacade;
+    private final WebSocketFacade ws;
     private AuthData authData;
     private List<GameData> gameList = List.of();
 
     public ChessClient(String serverUrl) {
         this.serverUrl = serverUrl;
         serverFacade = new ServerFacade(serverUrl);
+        ws = new WebSocketFacade(serverUrl, this);
         state = State.SIGNEDOUT;
     }
 
@@ -170,6 +173,7 @@ public class ChessClient {
         int gameID = game.gameID();
         serverFacade.joinGame(gameID, color, authData);
         new BoardRenderer(game.game().getBoard(), ChessGame.TeamColor.valueOf(color));
+        ws.connect(authData.authToken(), gameID);
         return "Joined " + game.gameName() + " as player " + color;
     }
 
@@ -191,4 +195,9 @@ public class ChessClient {
         return "Observing game " + game.gameName();
     }
 
+
+    @Override
+    public void notify(NotificationMessage notificationMessage) {
+
+    }
 }
