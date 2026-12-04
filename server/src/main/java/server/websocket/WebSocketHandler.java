@@ -65,7 +65,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
                     MakeMoveCommand makeMoveCommand = new Gson().fromJson(wsMessageContext.message(), MakeMoveCommand.class);
                     makeMove(session, username, makeMoveCommand);
                 }
-//                case LEAVE -> leaveGame(session username, (LeaveGameCommand) command);
+                case LEAVE -> leaveGame(session, username, command);
                 case RESIGN -> resign(session, username, command);
             }
         } catch (UnauthorizedException ex) {
@@ -98,7 +98,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         var action = new LoadGameMessage(game);
         var notification = new NotificationMessage(message);
         sendMessage(session, action);
-        connections.broadcast(session, notification);
+        connections.broadcast(gameId, session, notification);
 
 
     }
@@ -111,7 +111,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         ChessGame game = gameData.game();
 
         var action = new LoadGameMessage(gameData);
-        connections.broadcast(null, action);
+        connections.broadcast(gameId, null, action);
         String opponent;
         if (game.isGameOver()) {
             if (game.getTeamTurn() == ChessGame.TeamColor.WHITE) {
@@ -121,12 +121,12 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
             }
             var message = String.format("%s is in checkmate", opponent);
             var notification = new NotificationMessage(message);
-            connections.broadcast(null, notification);
+            connections.broadcast(gameId, null, notification);
         }
 
         var message = String.format("%s moved %s to %s", username, move.getStartPosition(), move.getEndPosition());
         var notification = new NotificationMessage(message);
-        connections.broadcast(session, notification);
+        connections.broadcast(gameId, session, notification);
 
 
     }
@@ -145,7 +145,21 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         gameService.setGameOver(getGameId(command));
         var message = String.format("%s has resigned", username);
         var notification = new NotificationMessage(message);
-        connections.broadcast(null, notification);
+        connections.broadcast(getGameId(command), null, notification);
+    }
+
+    private void leaveGame(Session session, String username, UserGameCommand command) throws BadRequestException, IOException, DataAccessException {
+        Integer gameId = getGameId(command);
+        GameData gameData = gameService.getGame(gameId);
+        connections.remove(gameId, session);
+        if (Objects.equals(username, gameData.whiteUsername()) || Objects.equals(username, gameData.blackUsername())) {
+            gameService.leaveGame(command.getAuthToken(), gameId);
+        }
+        var message = String.format("%s has left the game", username);
+        var notification = new NotificationMessage(message);
+        connections.broadcast(gameId, session, notification);
+
+
     }
 
     private void sendMessage(Session session, ServerMessage serverMessage) throws IOException {
@@ -159,6 +173,8 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         }
         return gameId;
     }
+
+
 
 
 

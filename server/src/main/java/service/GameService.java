@@ -71,18 +71,24 @@ public class GameService {
         return game;
     }
 
+    public void leaveGame(String token, int gameId) throws DataAccessException, BadRequestException {
+        String username = authDao.getAuth(token).username();
+        GameData gameData = gameDAO.getGame(gameId);
+        ChessGame.TeamColor color = getColor(gameData, username);
+        GameData newGameData;
+        if (Objects.equals(color, ChessGame.TeamColor.WHITE)) {
+            gameDAO.updateGame(gameId, null, "WHITE");
+        } else {
+            gameDAO.updateGame(gameId, null, "BLACK");
+        }
+
+    }
+
     public GameData makeMove(String username, Integer gameId, ChessMove move) throws DataAccessException, InvalidMoveException, BadRequestException {
         GameData gameData = gameDAO.getGame(gameId);
         ChessGame chessGame = gameData.game();
         // check for color
-        ChessGame.TeamColor color;
-        if (Objects.equals(gameData.whiteUsername(), username)) {
-            color = ChessGame.TeamColor.WHITE;
-        } else if (Objects.equals(gameData.blackUsername(), username)) {
-            color = ChessGame.TeamColor.BLACK;
-        } else {
-            throw new BadRequestException("Error: invalid username"); // not even a player in the game
-        }
+        ChessGame.TeamColor color = getColor(gameData, username);
 
         if (chessGame.getTeamTurn() != color) {
             throw new BadRequestException("Error: not your turn");
@@ -100,6 +106,18 @@ public class GameService {
         game.setGameOver();
         gameDAO.updateChessGame(gameId, game);
         return gameDAO.getGame(gameId);
+    }
+
+    private ChessGame.TeamColor getColor(GameData gameData, String username) throws BadRequestException {
+        ChessGame.TeamColor color;
+        if (Objects.equals(gameData.whiteUsername(), username)) {
+            color = ChessGame.TeamColor.WHITE;
+        } else if (Objects.equals(gameData.blackUsername(), username)) {
+            color = ChessGame.TeamColor.BLACK;
+        } else {
+            throw new BadRequestException("Error: invalid username"); // not even a player in the game
+        }
+        return color;
     }
 
 }

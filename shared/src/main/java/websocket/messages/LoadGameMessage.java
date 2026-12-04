@@ -5,10 +5,10 @@ import com.google.gson.Gson;
 import model.GameData;
 
 public class LoadGameMessage extends ServerMessage{
-    private final GameData gameData;
-    public LoadGameMessage(GameData gameData) {
+    private final GameData game;
+    public LoadGameMessage(GameData game) {
         super(ServerMessageType.LOAD_GAME);
-        this.gameData = gameData;
+        this.game = game;
     }
 
     public String toString() {
@@ -16,6 +16,6 @@ public class LoadGameMessage extends ServerMessage{
     }
 
     public GameData getGameData() {
-        return gameData;
+        return game;
     }
 }
