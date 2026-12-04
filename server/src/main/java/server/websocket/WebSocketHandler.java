@@ -108,7 +108,8 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
 
     }
 
-    private void makeMove(Session session, String username, MakeMoveCommand makeMoveCommand) throws BadRequestException, DataAccessException, InvalidMoveException, IOException {
+    private void makeMove(Session session, String username, MakeMoveCommand makeMoveCommand)
+            throws BadRequestException, DataAccessException, InvalidMoveException, IOException {
 
         ChessMove move =  makeMoveCommand.getMove();
         Integer gameId = getGameId(makeMoveCommand);

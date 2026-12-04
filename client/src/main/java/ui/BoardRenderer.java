@@ -26,7 +26,8 @@ public class BoardRenderer {
         this(chessBoard, teamColor, null, Set.of());
 
     }
-    public BoardRenderer(ChessBoard chessBoard, ChessGame.TeamColor teamColor, ChessPosition selectedPosition, Collection<ChessPosition> chessPositions) {
+    public BoardRenderer(ChessBoard chessBoard, ChessGame.TeamColor teamColor,
+                         ChessPosition selectedPosition, Collection<ChessPosition> chessPositions) {
         this.chessBoard = chessBoard;
         this.teamColor = teamColor;
         this.selectedPosition = selectedPosition;

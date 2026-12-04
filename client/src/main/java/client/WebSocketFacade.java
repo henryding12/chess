@@ -31,25 +31,7 @@ public class WebSocketFacade extends Endpoint{
             this.session.addMessageHandler(new MessageHandler.Whole<String>() {
               @Override
               public void onMessage(String message) {
-                  try {
-                      ServerMessage base = new Gson().fromJson(message, ServerMessage.class);
-                      switch (base.getServerMessageType()) {
-                          case LOAD_GAME -> {
-                              LoadGameMessage loadGameMessage = new Gson().fromJson(message, LoadGameMessage.class);
-                              serverMessageObserver.notify(loadGameMessage);
-                          }
-                          case NOTIFICATION -> {
-                              NotificationMessage notificationMessage = new Gson().fromJson(message, NotificationMessage.class);
-                              serverMessageObserver.notify(notificationMessage);
-                          }
-                          case ERROR -> {
-                              ErrorMessage errorMessage = new Gson().fromJson(message, ErrorMessage.class);
-                              serverMessageObserver.notify(errorMessage);
-                          }
-                      }
-                  } catch (Exception e) {
-                      e.printStackTrace();
-                  }
+                  handleMessage(message);
                 }
             });
         } catch (URISyntaxException e) {
@@ -64,6 +46,22 @@ public class WebSocketFacade extends Endpoint{
 
     @Override
     public void onOpen(Session session, EndpointConfig endpointConfig) {
+    }
+
+    // read the type, then deserialize
+    private void handleMessage(String message) {
+        try {
+            Gson gson = new Gson();
+            ServerMessage base = gson.fromJson(message, ServerMessage.class);
+            ServerMessage serverMessage = switch (base.getServerMessageType()) {
+                case LOAD_GAME -> gson.fromJson(message, LoadGameMessage.class);
+                case NOTIFICATION -> gson.fromJson(message, NotificationMessage.class);
+                case ERROR -> gson.fromJson(message, ErrorMessage.class);
+            };
+            serverMessageObserver.notify(serverMessage);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
 

@@ -313,7 +313,6 @@ public class ChessClient implements ServerMessageObserver {
         col = pos.charAt(0) - 'a' + 1;
         row = pos.charAt(1) - '0';
         if (col < 1 || col > 8) {
-            // TODO: may need to change the Exception type
             throw new InvalidMoveException("Error: col needs to be between a - h");
         }
         if (row < 1 || row > 8) {
