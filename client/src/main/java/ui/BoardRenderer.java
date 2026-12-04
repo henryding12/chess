@@ -7,27 +7,35 @@ import chess.ChessPosition;
 
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Collection;
+import java.util.Set;
 
 import static ui.EscapeSequences.*;
 
 public class BoardRenderer {
     private ChessBoard chessBoard;
     private ChessGame.TeamColor teamColor;
+    private Collection<ChessPosition> chessPositions;
+    private ChessPosition selectedPosition;
 
     // Padded characters.
     private static final String EMPTY = "   ";
 
 
     public BoardRenderer(ChessBoard chessBoard, ChessGame.TeamColor teamColor){
+        this(chessBoard, teamColor, null, Set.of());
+
+    }
+    public BoardRenderer(ChessBoard chessBoard, ChessGame.TeamColor teamColor, ChessPosition selectedPosition, Collection<ChessPosition> chessPositions) {
         this.chessBoard = chessBoard;
         this.teamColor = teamColor;
-//        chessBoard.resetBoard();
+        this.selectedPosition = selectedPosition;
+        this.chessPositions = chessPositions;
 
         var out = new PrintStream(System.out, true, StandardCharsets.UTF_8);
-
         out.print(ERASE_SCREEN);
-
         draw(out, teamColor);
+
     }
 
     private void draw(PrintStream out, ChessGame.TeamColor teamColor) {
@@ -94,13 +102,21 @@ public class BoardRenderer {
                         color++;
                     }
                 } else {
-                    if (color % 2 == 0) {
+                    int row = startingRowNumber + r * directionRow;
+                    int col = startingColNumber + c * directionCol;
+                    ChessPosition pos = new ChessPosition(row, col);
+
+                    if (pos.equals(selectedPosition)) {
+                        out.print(SET_BG_COLOR_YELLOW);
+                    } else if (chessPositions.contains(pos)) {
+                        out.print(SET_BG_COLOR_GREEN);
+                    } else if (color % 2 == 0) {
                         out.print(SET_BG_COLOR_WHITE);
                     } else {
                         out.print(SET_BG_COLOR_BLACK);
                     }
                     out.print(' ');
-                    printPiece(startingRowNumber + r*directionRow, startingColNumber + c*directionCol, out);
+                    printPiece(row, col, out);
                     out.print(' ');
                     color++;
                 }

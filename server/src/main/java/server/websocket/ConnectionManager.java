@@ -26,12 +26,19 @@ public class ConnectionManager {
 
     public void remove(Integer gameId, Session session) {
         Set<Session> sessions = connections.get(gameId);
+        if (sessions == null) {
+            return;
+        }
         sessions.remove(session);
     }
 
     public void broadcast(Integer gameId, Session excludeSession, ServerMessage serverMessage) throws IOException {
         String msg = serverMessage.toString();
-        for (Session s : connections.get(gameId)) {
+        Set<Session> sessions = connections.get(gameId);
+        if (sessions == null) {
+            return;
+        }
+        for (Session s : sessions) {
             if (s.isOpen()) {
                 if (!s.equals(excludeSession)) {
                     s.getRemote().sendString(msg);

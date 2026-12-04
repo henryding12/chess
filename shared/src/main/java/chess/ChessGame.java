@@ -97,23 +97,18 @@ public class ChessGame {
 
         // check if a valid piece exists to move
         if(piece == null) {
-            throw new InvalidMoveException("No piece there!");
+            throw new InvalidMoveException("Error: no piece there");
         }
         // check if out of turn
         if (piece.getTeamColor() != turn) {
-            throw new InvalidMoveException("Not your turn!");
+            throw new InvalidMoveException("Error: not your turn");
         }
 
+        // compare the whole move (start, end, AND promotion piece)
         Collection<ChessMove> validCollectionOfMoves = validMoves(move.getStartPosition());
-        boolean apartOf = false;
-        for (ChessMove  moveInstance : validCollectionOfMoves) {
-            if (moveInstance.getEndPosition().equals(move.getEndPosition())) {
-                apartOf = true;
-                break;
-            }
-        }
+        boolean apartOf = validCollectionOfMoves.contains(move);
         if (!apartOf) {
-            throw new InvalidMoveException("Not a valid move!");
+            throw new InvalidMoveException("Error: not a valid move");
         } else {
             // successfully move piece
             makeMove(move, theBoard);
@@ -125,7 +120,7 @@ public class ChessGame {
             }
 
             // check if checkmate occurred after the move
-            if (isInCheckmate(getTeamTurn())){
+            if (isInCheckmate(getTeamTurn()) || isInStalemate(getTeamTurn())){
                 isGameOver = true;
             }
 

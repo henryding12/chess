@@ -10,9 +10,7 @@ import websocket.messages.LoadGameMessage;
 import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
 
-import java.util.Arrays;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 
 import static java.lang.System.out;
 import static ui.EscapeSequences.RESET_TEXT_COLOR;
@@ -27,6 +25,8 @@ public class ChessClient implements ServerMessageObserver {
     private AuthData authData;
     private List<GameData> gameList = List.of();
     private Integer gameId;
+    private GameData currentGame;
+    private ChessGame.TeamColor currentColor;
 
     public ChessClient(String serverUrl) {
         this.serverUrl = serverUrl;
@@ -44,12 +44,21 @@ public class ChessClient implements ServerMessageObserver {
                     - quit
                     """;
         }
+        if (state == State.INGAME) {
+            return """
+                    - move <start position, end position, promotion (q/r/n/b)>
+                    - resign
+                    - redraw
+                    - highlight <square>
+                    - leave
+                    - help
+                    """;
+        }
         return """
                 - list
                 - create <gameName>
                 - join <game#, color(WHITE|BLACK)>
                 - observe <game#>
-                - move <start position, end position, promotion (q/r/n/b)>
                 - logout
                 - help
                 - quit
@@ -63,6 +72,8 @@ public class ChessClient implements ServerMessageObserver {
             String[] params = Arrays.copyOfRange(tokens, 1, tokens.length);
             if (state == State.SIGNEDOUT) {
                 return preLoginHandler(tokens, cmd, params);
+            } else if (state == State.INGAME) {
+                return inGameHandler(tokens, cmd, params);
             } else {
                 return postLoginHandler(tokens, cmd, params);
             }
@@ -93,9 +104,19 @@ public class ChessClient implements ServerMessageObserver {
             case "create" -> create(params);
             case "join" -> joinGame(params);
             case "observe" -> observe(params);
-            case "move" -> makeMove(params);
             case "logout" -> logout(params);
             case "quit" -> "quit";
+            default -> help();
+        };
+    }
+
+    private String inGameHandler(String[] tokens, String cmd, String[] params) throws Exception {
+        return switch(cmd) {
+            case "move" -> makeMove(params);
+            case "leave" -> leaveGame();
+            case "highlight" -> highlight(params);
+            case "resign" -> resign();
+            case "redraw" -> redraw();
             default -> help();
         };
     }
@@ -163,7 +184,6 @@ public class ChessClient implements ServerMessageObserver {
     }
 
     private String joinGame(String[] params) throws Exception {
-        state = State.SIGNEDIN;
         if (params.length != 2 ) {
             return "Invalid: Need both <game#> <color>";
         }
@@ -185,6 +205,7 @@ public class ChessClient implements ServerMessageObserver {
         serverFacade.joinGame(gameId, color, authData);
 //        new BoardRenderer(game.game().getBoard(), ChessGame.TeamColor.valueOf(color));
         ws.connect(authData.authToken(), gameId);
+        state = State.INGAME;
         return "Joined " + game.gameName() + " as player " + color;
     }
 
@@ -201,9 +222,13 @@ public class ChessClient implements ServerMessageObserver {
         if (listId < 1 || listId > gameList.size()) {
             return "Invalid Game#: Run the command 'list' to see available game#s.";
         }
-        var game = gameList.get(listId - 1);
-        new BoardRenderer(game.game().getBoard(), ChessGame.TeamColor.WHITE);
-        return "Observing game " + game.gameName();
+
+        var gameData = gameList.get(listId - 1);
+        gameId = gameData.gameID();
+        ws.connect(authData.authToken(), gameId);
+//        new BoardRenderer(game.game().getBoard(), ChessGame.TeamColor.WHITE);
+        state = State.INGAME;
+        return "Observing game " + gameData.gameName();
     }
 
     private String makeMove(String[] params) throws InvalidMoveException {
@@ -229,6 +254,59 @@ public class ChessClient implements ServerMessageObserver {
 
     }
 
+    private String leaveGame() {
+        ws.leave(authData.authToken(), gameId);
+        state = State.SIGNEDIN;
+        currentGame = null;
+        return "You left the game.";
+    }
+
+    private String resign() {
+        out.println("Confirm resignation y/n");
+        Scanner scanner = new Scanner(System.in);
+        String token = scanner.nextLine().toLowerCase();
+        if (token.equals("n")) {
+            return "Cancelled resignation.";
+        } else if (token.equals("y")) {
+            ws.resign(authData.authToken(), gameId);
+            return "You resigned the game.";
+        } else {
+            return "Didn't enter (y/n). Try again.";
+        }
+
+    }
+
+    private String redraw() {
+        if (currentGame == null) {
+            return "No game to draw board yet.";
+        }
+        new BoardRenderer(currentGame.game().getBoard(), currentColor);
+        return "";
+    }
+
+    private String highlight(String[] params) throws InvalidMoveException {
+        if (params.length != 1) {
+            return "Need highlight square.";
+        }
+        if (currentGame == null) {
+            return "No game loaded yet.";
+        }
+        ChessPosition pos = toChessPosition(params[0]);
+        ChessGame game = currentGame.game();
+
+        if(game.getBoard().getPiece(pos) == null) {
+            return "No piece at " + params[0];
+        }
+
+        Collection<ChessMove> moves = game.validMoves(pos);
+        Collection<ChessPosition> chessPositions = new ArrayList<>();
+        for (ChessMove move : moves) {
+            chessPositions.add(move.getEndPosition());
+        }
+        new BoardRenderer(game.getBoard(), currentColor, pos, chessPositions);
+        return "";
+    }
+
     private ChessPosition toChessPosition(String pos) throws InvalidMoveException {
         int col;
         int row;
@@ -245,8 +323,6 @@ public class ChessClient implements ServerMessageObserver {
     }
 
 
-
-
     @Override
     public void notify(ServerMessage serverMessage) {
         switch (serverMessage.getServerMessageType()) {
@@ -258,10 +334,12 @@ public class ChessClient implements ServerMessageObserver {
                 } else if (Objects.equals(gameData.blackUsername(), authData.username())) {
                     color = ChessGame.TeamColor.BLACK;
                 } else {
-                    color = null;
+                    color = ChessGame.TeamColor.WHITE;
                 }
                 out.print("\n");
                 new BoardRenderer(gameData.game().getBoard(), color);
+                currentGame = gameData;
+                currentColor = color;
             }
             case NOTIFICATION -> {
                 String message = ((NotificationMessage) serverMessage).getMessage();

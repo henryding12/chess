@@ -55,8 +55,15 @@ public class GameService {
         if ((!Objects.equals(playerColor, "WHITE") && !Objects.equals(playerColor, "BLACK"))
                 || getGameResult == null || gameID == 0) {
             throw new BadRequestException("Error: bad request");
-        } else if ((playerColor.equals("WHITE") && getGameResult.whiteUsername() != null && !getGameResult.whiteUsername().equals(username))
-                || (playerColor.equals("BLACK") & getGameResult.blackUsername() != null) && !getGameResult.whiteUsername().equals(username)) {
+        }
+
+        String currentPlayer;
+        if (playerColor.equals("WHITE")) {
+            currentPlayer = getGameResult.whiteUsername();
+        } else {
+            currentPlayer = getGameResult.blackUsername();
+        }
+        if (currentPlayer != null && !currentPlayer.equals(username)) {
             throw new AlreadyTakenException("Error: already taken");
         }
 

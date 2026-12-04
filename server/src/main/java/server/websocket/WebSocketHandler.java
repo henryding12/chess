@@ -2,6 +2,7 @@ package server.websocket;
 
 import chess.ChessGame;
 import chess.ChessMove;
+import chess.ChessPosition;
 import chess.InvalidMoveException;
 import com.google.gson.Gson;
 import dataaccess.AuthDAO;
@@ -92,9 +93,13 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         } else if (Objects.equals(username, game.blackUsername())) {
             color = "black";
         }
-
+        String message;
+        if (color.isEmpty()) {
+            message = String.format("%s joined as observer", username);
+        } else {
+            message = String.format("%s joined %s as player %s", username, gameName, color);
+        }
         connections.add(gameId, session);
-        var message = String.format("%s joined %s as player %s", username, gameName, color);
         var action = new LoadGameMessage(game);
         var notification = new NotificationMessage(message);
         sendMessage(session, action);
@@ -112,21 +117,33 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
 
         var action = new LoadGameMessage(gameData);
         connections.broadcast(gameId, null, action);
+
+        // move notification
+        var moveMessage = String.format("%s moved %s to %s", username,
+                toNotation(move.getStartPosition()), toNotation(move.getEndPosition()));
+        connections.broadcast(gameId, session, new NotificationMessage(moveMessage));
+
+        // check / checkmate / stalemate notification
+        ChessGame.TeamColor nextTurn = game.getTeamTurn();
         String opponent;
-        if (game.isGameOver()) {
-            if (game.getTeamTurn() == ChessGame.TeamColor.WHITE) {
-                opponent = gameData.whiteUsername();
-            } else {
-                opponent = gameData.blackUsername();
-            }
-            var message = String.format("%s is in checkmate", opponent);
-            var notification = new NotificationMessage(message);
-            connections.broadcast(gameId, null, notification);
+        if (nextTurn == ChessGame.TeamColor.WHITE) {
+            opponent = gameData.whiteUsername();
+        } else {
+            opponent = gameData.blackUsername();
         }
 
-        var message = String.format("%s moved %s to %s", username, move.getStartPosition(), move.getEndPosition());
-        var notification = new NotificationMessage(message);
-        connections.broadcast(gameId, session, notification);
+        String status = null;
+        if (game.isInCheckmate(nextTurn)) {
+            status = String.format("%s is in checkmate. Game over.", opponent);
+        } else if (game.isInStalemate(nextTurn)) {
+            status = "Stalemate. Game over.";
+        } else if (game.isInCheck(nextTurn)) {
+            status = String.format("%s is in check", opponent);
+        }
+
+        if (status != null) {
+            connections.broadcast(gameId, null, new NotificationMessage(status));
+        }
 
 
     }
@@ -169,9 +186,15 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
     private Integer getGameId(UserGameCommand command) throws BadRequestException {
         Integer gameId = command.getGameID();
         if (gameId == null) {
-            throw new BadRequestException("errorMessage: invalid gameId");
+            throw new BadRequestException("Error: invalid gameId");
         }
         return gameId;
+    }
+
+    // converts a position like row 2, col 1 into "a2"
+    private String toNotation(ChessPosition position) {
+        char col = (char) ('a' + position.getColumn() - 1);
+        return "" + col + position.getRow();
     }
 
 
