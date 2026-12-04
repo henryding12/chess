@@ -21,7 +21,7 @@ public class BoardRenderer {
     public BoardRenderer(ChessBoard chessBoard, ChessGame.TeamColor teamColor){
         this.chessBoard = chessBoard;
         this.teamColor = teamColor;
-        chessBoard.resetBoard();
+//        chessBoard.resetBoard();
 
         var out = new PrintStream(System.out, true, StandardCharsets.UTF_8);
 

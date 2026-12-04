@@ -5,12 +5,20 @@ import model.AuthData;
 import model.GameData;
 import model.UserData;
 import ui.BoardRenderer;
+import websocket.messages.ErrorMessage;
+import websocket.messages.LoadGameMessage;
 import websocket.messages.NotificationMessage;
+import websocket.messages.ServerMessage;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 
-public class ChessClient implements NotificationHandler{
+import static java.lang.System.out;
+import static ui.EscapeSequences.RESET_TEXT_COLOR;
+import static ui.EscapeSequences.SET_TEXT_COLOR_BLUE;
+
+public class ChessClient implements ServerMessageObserver {
 
     private final String serverUrl;
     private State state;
@@ -63,10 +71,10 @@ public class ChessClient implements NotificationHandler{
                 case 400 -> "Bad request: missing inputs";
                 case 401 -> "Unauthorized: check username/password";
                 case 403 -> "Forbidden: something is already taken, use something else";
-                default -> "Server Error";
+                default -> "Server Error:" + e.getMessage();
             };
         } catch (Exception e) {
-            return "Server Issue";
+            return "Server Error" + e.getMessage();
         }
     }
 
@@ -175,7 +183,7 @@ public class ChessClient implements NotificationHandler{
         var game = gameList.get(listId - 1);
         gameId = game.gameID();
         serverFacade.joinGame(gameId, color, authData);
-        new BoardRenderer(game.game().getBoard(), ChessGame.TeamColor.valueOf(color));
+//        new BoardRenderer(game.game().getBoard(), ChessGame.TeamColor.valueOf(color));
         ws.connect(authData.authToken(), gameId);
         return "Joined " + game.gameName() + " as player " + color;
     }
@@ -200,12 +208,12 @@ public class ChessClient implements NotificationHandler{
 
     private String makeMove(String[] params) throws InvalidMoveException {
 
-        if (params.length >= 3) {
+        if (params.length != 2 && params.length != 3) {
             return "Need a start and an end position.";
         }
         ChessPiece.PieceType promotion = null;
-        if (params.length == 4) {
-            switch(params[4]) {
+        if (params.length == 3) {
+            switch(params[2]) {
                 case "q" -> promotion = ChessPiece.PieceType.QUEEN;
                 case "r" -> promotion = ChessPiece.PieceType.ROOK;
                 case "n" -> promotion = ChessPiece.PieceType.KNIGHT;
@@ -213,8 +221,8 @@ public class ChessClient implements NotificationHandler{
                 default -> throw new InvalidMoveException("Error: promotion needs to be q/r/n/b");
             }
         }
-        ChessPosition startPosition = toChessPosition(params[1]);
-        ChessPosition endPosition = toChessPosition(params[2]);
+        ChessPosition startPosition = toChessPosition(params[0]);
+        ChessPosition endPosition = toChessPosition(params[1]);
         ws.makeMove(authData.authToken(), gameId, new ChessMove(startPosition, endPosition, promotion));
 
         return "";
@@ -225,20 +233,46 @@ public class ChessClient implements NotificationHandler{
         int col;
         int row;
         col = pos.charAt(0) - 'a' + 1;
-        row = pos.charAt(0) - '0';
-        if (col < 0 || col > 8) {
+        row = pos.charAt(1) - '0';
+        if (col < 1 || col > 8) {
             // TODO: may need to change the Exception type
             throw new InvalidMoveException("Error: col needs to be between a - h");
         }
-        if (row < 0 || row > 8) {
+        if (row < 1 || row > 8) {
             throw new InvalidMoveException("Error: row needs to be between 1-8.");
         }
-        return new ChessPosition(col, row);
+        return new ChessPosition(row, col);
     }
 
 
-    @Override
-    public void notify(NotificationMessage notificationMessage) {
 
+
+    @Override
+    public void notify(ServerMessage serverMessage) {
+        switch (serverMessage.getServerMessageType()) {
+            case ServerMessage.ServerMessageType.LOAD_GAME -> {
+                GameData gameData = ((LoadGameMessage) serverMessage).getGameData();
+                ChessGame.TeamColor color;
+                if (Objects.equals(gameData.whiteUsername(), authData.username())) {
+                    color = ChessGame.TeamColor.WHITE;
+                } else if (Objects.equals(gameData.blackUsername(), authData.username())) {
+                    color = ChessGame.TeamColor.BLACK;
+                } else {
+                    color = null;
+                }
+                out.print("\n");
+                new BoardRenderer(gameData.game().getBoard(), color);
+            }
+            case NOTIFICATION -> {
+                String message = ((NotificationMessage) serverMessage).getMessage();
+                out.print(message);
+            }
+            case ERROR -> {
+                String message = ((ErrorMessage) serverMessage).getMessage();
+                out.print(message);
+            }
+            default -> {out.print(serverMessage.getServerMessageType());}
+        }
+        out.print(SET_TEXT_COLOR_BLUE + "\n" + ">>>" + RESET_TEXT_COLOR);
     }
 }

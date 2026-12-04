@@ -5,6 +5,7 @@ import client.ResponseException;
 
 import java.util.Scanner;
 
+import static ui.EscapeSequences.RESET_TEXT_COLOR;
 import static ui.EscapeSequences.SET_TEXT_COLOR_BLUE;
 
 
@@ -28,6 +29,7 @@ public class Repl {
             try {
                 result = client.eval(line);
                 System.out.print(SET_TEXT_COLOR_BLUE + result);
+                System.out.print(RESET_TEXT_COLOR);
             } catch (Exception e) {
                 System.out.println("Something went wrong. Please try again.");
             }
